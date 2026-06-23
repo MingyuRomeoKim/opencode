@@ -71,18 +71,63 @@ opencode이 프로젝트를 조사한 뒤 유형(application/document)을 판별
 
 ## 사용법: 루프 엔지니어링
 
-자율 반복 작업 루프(`/ralph-loop`, `/ulw-loop`)를 최적으로 설정·운용하는 방법은 `loop-engineering` 스킬에 있다. 핵심만 요약:
+에이전트가 완료까지 스스로 반복 작업하는 자율 루프. `/init`으로 초기화한 프로젝트에서 쓴다(application/document 모두). 두 종류가 있다.
 
-- **fresh context 필수**: `--strategy=reset`. 루프는 매 반복 디스크에서 상태를 읽는다(컨텍스트에 쌓지 않는다).
-- **회로차단기 필수**: `--max-iterations` 없는 루프는 비용 화재.
-- **위험도별 선택**: 기계적·테스트 좋은 작업은 `ralph-loop`, 고위험·되돌릴 수 없는 작업은 `ulw-loop`(Oracle 검증).
-- **backpressure 필수**: harness의 `commands.md`(테스트/빌드)와 `gotchas.md`(절대 금지)가 루프의 안전망.
+### 사전 조건: oh-my-openagent
 
-최적 명령어 템플릿:
+루프 명령은 oh-my-openagent 플러그인이 제공한다. 설치 확인:
+```bash
+# 1. 플러그인 선언 확인 — 이 항목이 있어야 함
+grep plugin ~/.config/opencode/opencode.json
+# 기대 출력: "plugin": ["oh-my-openagent@latest"]
 ```
-/ralph-loop "작업 설명. 완료 조건: [검증 가능한 조건].
-범위: 할 것 / 안 할 것. 테스트 통과 후에만 커밋.
-완료 시 <promise>DONE</promise> 출력." --max-iterations 30 --strategy reset
+선언이 없으면 `~/.config/opencode/opencode.json`에 추가 후 opencode 재시작(opencode가 npm에서 자동 설치).
+```json
+{
+  "plugin": ["oh-my-openagent@latest"]
+}
+```
+설치 확인: opencode를 시작해 `/ralph-loop`, `/ulw-loop` 명령이 자동완성에 보이면 OK.
+
+### 두 가지 루프
+| 명령 | 완료 조건 | 용도 |
+|------|-----------|------|
+| `/ralph-loop` | 에이전트가 완료 판단(`<promise>` 출력) | backpressure(테스트/검증) 있는 일반 작업 |
+| `/ulw-loop` | Oracle 검증 통과해야 완료 | 고위험·되돌릴 수 없는 작업 |
+
+공통 필수 규칙:
+- `--strategy=reset` — 매 반복 fresh context(디스크에서 상태를 읽음)
+- `--max-iterations` — 상한 필수(없으면 비용 화재)
+- 완료 조건은 검증 가능하게("테스트 통과" / "검증된 출처로 커버". "깨끗하게"는 X)
+
+### 예제 1 — ralph-loop (일반 자율 루프, code-loop)
+
+상황: 로그인 폼에 이메일 유효성 검사 추가. 테스트가 backpressure.
+```
+/ralph-loop "로그인 폼(src/Login.tsx)에 이메일 유효성 검사 추가.
+완료 조건: npm test 통과, 잘못된 입력 시 에러 메시지 표시.
+범위: Login.tsx와 테스트만. 다른 파일 건드리지 말 것.
+테스트 통과 후에만 커밋. 완료 시 <promise>DONE</promise> 출력." --max-iterations 20 --strategy reset
+```
+동작: 코드 수정 → 테스트 실행 → 실패하면 다음 반복에서 수정 → 통과 시 커밋 → 완료 판단 시 종료. 최대 20회.
+
+### 예제 2 — ulw-loop (Oracle 검증 루프, 고위험 code-loop)
+
+상황: 인증 로직 리팩터링. 되돌리기 어려워 Oracle 교차 검증이 필요.
+```
+/ulw-loop "JWT 인증을 리프레시 토큰 회전 방식으로 리팩터.
+완료 조건: npm test 통과 + 기존 세션이 리프레시 후에도 유효.
+범위: src/auth/만. DB 스키마 변경 금지.
+완료 시 <promise>DONE</promise> 출력." --max-iterations 15 --strategy reset
+```
+동작: ralph처럼 반복하지만 "완료" 선언해도 **Oracle이 회의적으로 검증**, 통과해야 종료. 거짓 완료(자가 선언 7.8% 오탐)를 방어.
+
+### document 프로젝트에서 (research/doc-loop)
+완료 조건과 backpressure가 다르다:
+```
+/ralph-loop "문서 섹션(API 가이드) 작성. 완료 조건: 주제를 검증된 공식 문서로 커버.
+각 주장은 출처 인용, 신선도(최근 자료 우선). 팩트 체크 통과 후에만 갱신.
+완료 시 <promise>DONE</promise> 출력." --max-iterations 25 --strategy reset
 ```
 
-실패 모드·ralth vs ulw 결정표·완료 전 체크리스트는 `loop-engineering` 스킬을 로드할 것.
+루프 아키타입 표·실패 모드·회로차단기 계층화·완료 전 체크리스트는 `loop-engineering` 스킬을 로드할 것.
