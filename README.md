@@ -15,6 +15,7 @@ flowchart LR
     KB --> S2["maintain-harness<br/>harness 유지보수"]
     MM --> S3["spec-before-code<br/>요구사항 명확화"]
     MM --> S4["debug-methodically<br/>체계적 디버깅"]
+    MM --> S6["loop-engineering<br/>자율 루프 방법론"]
     QA --> S5["audit-instructions<br/>지시체계 감사"]
     A -. "심볼릭링크" .-> G["~/.config/opencode/"]
     S -. "심볼릭링크" .-> G
@@ -28,6 +29,7 @@ flowchart LR
 | `skills/maintain-harness` | 프로젝트 변경 시 harness/ 파일과 AGENTS.md 목차 동기화 절차 |
 | `skills/spec-before-code` | 코딩 전 요구사항 명확화. 모호한 요청을 한 번에 한 질문씩 인터뷰 |
 | `skills/debug-methodically` | 체계적 디버깅 5단계. 산탄식 금지, 3회 실패 시 Oracle 상향 |
+| `skills/loop-engineering` | 자율 반복 루프(ralph/ulw) 최적 설정·운용. 실패 모드·회로차단기·harness 연동 |
 | `skills/audit-instructions` | AGENTS.md·harness/·스킬 자체 품질 감사(중복·모순·누락·과잉·추측) |
 
 역할 분리: `AGENTS.md`(항상 로드, 가벼운 원칙) ↔ `skills/`(온디맨드, 무거운 상세 절차).
@@ -66,3 +68,21 @@ ln -s "$REPO/skills" ~/.config/opencode/skills
 ```
 
 opencode이 프로젝트를 조사한 뒤 유형(application/document)을 판별하고, 그에 맞는 지식 베이스를 자동 생성한다. 상세 절차는 `init-project` 스킬에 정의되어 있다.
+
+## 사용법: 루프 엔지니어링
+
+자율 반복 작업 루프(`/ralph-loop`, `/ulw-loop`)를 최적으로 설정·운용하는 방법은 `loop-engineering` 스킬에 있다. 핵심만 요약:
+
+- **fresh context 필수**: `--strategy=reset`. 루프는 매 반복 디스크에서 상태를 읽는다(컨텍스트에 쌓지 않는다).
+- **회로차단기 필수**: `--max-iterations` 없는 루프는 비용 화재.
+- **위험도별 선택**: 기계적·테스트 좋은 작업은 `ralph-loop`, 고위험·되돌릴 수 없는 작업은 `ulw-loop`(Oracle 검증).
+- **backpressure 필수**: harness의 `commands.md`(테스트/빌드)와 `gotchas.md`(절대 금지)가 루프의 안전망.
+
+최적 명령어 템플릿:
+```
+/ralph-loop "작업 설명. 완료 조건: [검증 가능한 조건].
+범위: 할 것 / 안 할 것. 테스트 통과 후에만 커밋.
+완료 시 <promise>DONE</promise> 출력." --max-iterations 30 --strategy reset
+```
+
+실패 모드·ralth vs ulw 결정표·완료 전 체크리스트는 `loop-engineering` 스킬을 로드할 것.
